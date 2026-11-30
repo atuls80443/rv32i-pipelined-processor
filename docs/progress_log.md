@@ -1,1 +1,3 @@
 Step 1 done: repo and structure created.
+Step 2 part 1: iverilog 12.0, gtkwave 3.3.100 and RISC-V GCC installed.
+Step 2 done: RISC-V program compiled to RV32I and first waveform viewed.
