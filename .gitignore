@@ -1,0 +1,10 @@
+# .gitignore
+*.vvp
+*.vcd
+*.elf
+*.bin
+*.o
+*.hex
+build/
+.vscode/
+__pycache__/
