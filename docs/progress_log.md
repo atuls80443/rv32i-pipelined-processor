@@ -3,3 +3,4 @@ Step 2 part 1: iverilog 12.0, gtkwave 3.3.100 and RISC-V GCC installed.
 Step 2 done: RISC-V program compiled to RV32I and first waveform viewed.
 Step 3 done: ALU passes tb_alu (results\alu.log).
 Step 4 done: rv_regfile.v + rv_imm_gen.v with self-checking testbenches; all tests PASS.
+Step 5 done: rv_decoder.v + rv_control.v with tb_decoder.v; all control-signal tests PASS.
