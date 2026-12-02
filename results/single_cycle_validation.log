@@ -1,0 +1,73 @@
+Single-cycle validation, 2026-12-03
+Commands: python tools/build.py test; clean; wave; tools/make_hex.ps1; run_regression.ps1
+Final RTL and Python test logs follow.
+FILE: summary.txt
+PASS: 12/12 RTL benches; 0 failures
+tb_core_regression
+tb_alu
+tb_core_sc
+tb_decode_legality
+tb_decoder
+tb_dmem
+tb_hello
+tb_illegal
+tb_imem
+tb_imm_gen
+tb_pc
+tb_regfile
+FILE: test_build.log
+test_child_failure (__main__.BuildTests.test_child_failure) ... + C:\anaconda3\python.exe -c "raise SystemExit(7)"
+ok
+test_empty_rejected (__main__.BuildTests.test_empty_rejected) ... ok
+test_little_endian (__main__.BuildTests.test_little_endian) ... ok
+test_oversize_rejected (__main__.BuildTests.test_oversize_rejected) ... ok
+test_partial_word_and_padding (__main__.BuildTests.test_partial_word_and_padding) ... ok
+test_timeout (__main__.BuildTests.test_timeout) ... + C:\anaconda3\python.exe -c "import time; time.sleep(5)"
+ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.194s
+
+OK
+FILE: tb_alu.log
+ALU PASS (27 checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_alu.v:73: $finish called at 27000 (1ps)
+FILE: tb_core_regression.log
+VCD info: dumpfile build/core_regression.vcd opened for output.
+PASS: tb_core_regression (48 signature checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\integration\tb_core_regression.v:116: $finish called at 1186000 (1ps)
+FILE: tb_core_sc.log
+VCD info: dumpfile build/core_sc.vcd opened for output.
+PASS: tb_core_sc - 7/7 tests OK
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_core_sc.v:86: $finish called at 226000 (1ps)
+FILE: tb_decode_legality.log
+PASS: tb_decode_legality (1600 checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_decode_legality.v:48: $finish called at 1600000 (1ps)
+FILE: tb_decoder.log
+VCD info: dumpfile build/decoder.vcd opened for output.
+PASS: tb_decoder - 33/33 tests OK
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_decoder.v:181: $finish called at 11000 (1ps)
+FILE: tb_dmem.log
+PASS: tb_dmem (62 checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_dmem.v:83: $finish called at 1123000 (1ps)
+FILE: tb_hello.log
+VCD info: dumpfile build/hello.vcd opened for output.
+PASS: tb_hello (1 check)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_hello.v:21: $finish called at 222000 (1ps)
+FILE: tb_illegal.log
+PASS: tb_illegal (35 scenarios)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_illegal.v:106: $finish called at 2356000 (1ps)
+FILE: tb_imem.log
+PASS: tb_imem (15 checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_imem.v:44: $finish called at 16000 (1ps)
+FILE: tb_imm_gen.log
+VCD info: dumpfile build/imm_gen.vcd opened for output.
+PASS: tb_imm_gen - 9/9 tests OK
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_imm_gen.v:93: $finish called at 9000 (1ps)
+FILE: tb_pc.log
+PASS: tb_pc (7 checks)
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_pc.v:23: $finish called at 46000 (1ps)
+FILE: tb_regfile.log
+VCD info: dumpfile build/regfile.vcd opened for output.
+PASS: tb_regfile - 9/9 tests OK
+C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\tb\unit\tb_regfile.v:95: $finish called at 157000 (1ps)

@@ -1,15 +1,17 @@
 `timescale 1ns/1ps
 `include "rv_defs.vh"
+`include "isa_symbols.vh"
 
 module tb_core_regression;
     reg clk = 0;
     reg rst = 1;
 
     integer errors = 0;
+    integer tests = 0;
 
     rv_core_sc #(
-        .IMEM_WORDS(16384),
-        .DMEM_WORDS(16384),
+        .IMEM_WORDS(256),
+        .DMEM_WORDS(323),
         .IMEM_INIT("build/isa_test.hex")
     ) dut (
         .clk(clk), .rst(rst),
@@ -20,12 +22,13 @@ module tb_core_regression;
     always #5 clk = ~clk;
 
     // Helper to check a DMEM word (using direct hierarchical access)
-    // 0x80010000 - 0x80000000 = 0x10000. 0x10000 >> 2 = 16'h4000
+    // Signature base = DMEM base + 0x400 = word 256.
     task chk_mem;
         input integer idx;
         input [31:0] exp;
         input [255:0] name;
         begin
+            tests = tests + 1;
             if (dut.u_dmem.mem[16'h0100 + idx] !== exp) begin
                 errors = errors + 1;
                 $display("FAIL [%0s]: mem[0x%0d] = 0x%08h, expected 0x%08h",
@@ -39,8 +42,11 @@ module tb_core_regression;
         $dumpvars(0, tb_core_regression);
 
         repeat (3) @(posedge clk);
-        rst = 0;
-        repeat (150) @(posedge clk);
+        @(negedge clk); rst = 0;
+        // Debug is combinational until the stopping edge: sample after settling.
+        do begin @(negedge clk); #1; end while (dut.halted_dbg !== 1'b1);
+        @(posedge clk); #1;
+        if (dut.halt_cause_dbg !== 5) $fatal(1, "Unexpected stop cause %d", dut.halt_cause_dbg);
 
         // R-type 
         chk_mem(0,  22,        "ADD");
@@ -80,13 +86,34 @@ module tb_core_regression;
         chk_mem(27, 0, "BGEU");
 
         // JAL / JALR return PCs 
-        chk_mem(29, 32'h8000011C, "JAL return");
-        chk_mem(31, 32'h80000134, "JALR return");
+        chk_mem(28, 0, "JAL skipped store");
+        chk_mem(29, `ISA_JAL_LINK, "JAL return");
+        chk_mem(30, 0, "JALR skipped store");
+        chk_mem(31, `ISA_JALR_LINK, "JALR return");
+        chk_mem(32, 0, "SLTIU unsigned");
+        chk_mem(33, 1, "SLTIU sign-extended immediate");
+        chk_mem(34, 32'h80000000, "SLLI 31");
+        chk_mem(35, 1, "SRLI 31");
+        chk_mem(36, 32'hffffffff, "SRAI 31");
+        chk_mem(37, 32'hfffffff0, "SLLI 0");
+        chk_mem(38, 32'hfffffff0, "SRLI 0");
+        chk_mem(39, 32'hfffffff0, "SRAI 0");
+        chk_mem(40, 32'h12345000, "LUI");
+        chk_mem(41, `ISA_AUIPC_SITE, "AUIPC");
+        chk_mem(42, 32'habcd5523, "SB mask");
+        chk_mem(43, 32'h06785523, "SH mask");
+        chk_mem(44, 32'habcde123, "LW");
+        chk_mem(45, 0, "x0 write ignored");
+        chk_mem(46, 1, "Six not-taken branches");
+        chk_mem(47, 1, "Six taken branches");
+        chk_mem(48, 32'h600, "Completion after FENCE");
 
         if (errors == 0) begin 
-            $display("PASS: Regression Suite — All instruction classes OK");
+            $display("PASS: tb_core_regression (%0d signature checks)", tests);
         end else begin 
-            $display("FAIL: Regression Suite — %0d tests failed", errors);
+            $fatal(1, "FAIL: Regression Suite - %0d tests failed", errors);
+        end
         $finish;
     end
+    initial begin #10000; $fatal(1, "Integration timeout"); end
 endmodule

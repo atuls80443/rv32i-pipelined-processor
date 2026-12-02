@@ -45,6 +45,8 @@ module tb_alu;
         check(`ALU_SLL, 32'd1,         32'd31,        32'h80000000, "sll by 31");
         check(`ALU_SLL, 32'd1,         32'd32,        32'd1,        "sll uses low 5 bits");
         check(`ALU_SRL, 32'h80000000,  32'd31,        32'd1,        "srl by 31");
+        check(`ALU_SRL, 32'h80000000,  32'd0,         32'h80000000, "srl by 0");
+        check(`ALU_SRA, 32'h80000000,  32'd0,         32'h80000000, "sra by 0");
         check(`ALU_SRL, 32'h80000000,  32'd1,         32'h40000000, "srl by 1");
         check(`ALU_SRA, 32'h80000000,  32'd31,        32'hFFFFFFFF, "sra by 31");
         check(`ALU_SRA, 32'h80000000,  32'd4,         32'hF8000000, "sra negative");
@@ -67,7 +69,7 @@ module tb_alu;
         check_zero(`ALU_SUB, 32'd7, 32'd6, 1'b0, "zero clear");
 
         if (errors == 0) $display("ALU PASS (%0d checks)", total);
-        else             $display("ALU FAIL: %0d of %0d checks failed", errors, total);
+        else             $fatal(1, "ALU FAIL: %0d of %0d checks failed", errors, total);
         $finish;
     end
 endmodule

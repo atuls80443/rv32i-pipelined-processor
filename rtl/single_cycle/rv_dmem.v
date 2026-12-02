@@ -1,85 +1,68 @@
 `default_nettype none
 `include "rv_defs.vh"
-
 module rv_dmem #(
-    parameter MEM_WORDS = 16384         // 64 KB / 4
+    parameter MEM_WORDS = 16384,
+    parameter [31:0] BASE_ADDR = `DMEM_BASE
 ) (
-    input  wire clk,
-    input  wire [31:0] addr,
-    input  wire [31:0] wdata,
-    input  wire [2:0]  funct3,
-    input  wire mem_read,
-    input  wire mem_write,
-    output reg [31:0] rdata
+    input wire clk,
+    input wire [31:0] addr,
+    input wire [31:0] wdata,
+    input wire [2:0] funct3,
+    input wire mem_read,
+    input wire mem_write,
+    output reg [31:0] rdata,
+    output wire fault
 );
-
+    localparam INDEX_BITS = (MEM_WORDS > 1) ? $clog2(MEM_WORDS) : 1;
+    localparam [63:0] END_ADDR = {32'd0, BASE_ADDR} + 64'd4 * MEM_WORDS;
     reg [31:0] mem [0:MEM_WORDS-1];
     integer i;
-
     initial begin
-        for (i = 0; i < MEM_WORDS; i = i + 1)
-            mem[i] = 32'd0;
+        for (i = 0; i < MEM_WORDS; i = i + 1) mem[i] = 32'd0;
     end
-
-    wire [31:0] word_idx = (addr - `RESET_PC) >> 2;
-    wire [1:0] byte_off = addr[1:0];
-
-    // Read combinational
+    // synthesis translate_off
+    initial begin
+        if (MEM_WORDS < 1 || BASE_ADDR[1:0] != 0 || END_ADDR > 64'h100000000)
+            $fatal(1, "Invalid DMEM geometry");
+    end
+    // synthesis translate_on
+    wire [31:0] offset = addr - BASE_ADDR;
+    wire [INDEX_BITS-1:0] word_idx = offset >> 2;
+    wire [4:0] shift = {addr[1:0], 3'b000};
+    wire in_range = (addr >= BASE_ADDR) && ({32'd0, addr} < END_ADDR);
+    wire read_kind = (funct3 == 0 || funct3 == 1 || funct3 == 2 ||
+                      funct3 == 4 || funct3 == 5);
+    wire write_kind = (funct3 == 0 || funct3 == 1 || funct3 == 2);
+    wire aligned = (funct3[1:0] == 0) ||
+                   ((funct3[1:0] == 1) && !addr[0]) ||
+                   ((funct3[1:0] == 2) && (addr[1:0] == 0));
+    wire access_ok = in_range && aligned && !(mem_read && mem_write) &&
+                     (!mem_read || read_kind) && (!mem_write || write_kind);
+    assign fault = (mem_read || mem_write) && !access_ok;
+    wire [31:0] read_word = (mem_read && access_ok) ? mem[word_idx] : 32'd0;
+    wire [31:0] shifted = read_word >> shift;
     always @(*) begin
         rdata = 32'd0;
-        if (mem_read) begin
+        if (mem_read && access_ok) begin
             case (funct3)
-                3'b000: begin // LB  signed byte
-                    case (byte_off)
-                        2'd0: rdata = {{24{mem[word_idx[13:0]][7]}}, mem[word_idx[13:0]][7:0]};
-                        2'd1: rdata = {{24{mem[word_idx[13:0]][15]}}, mem[word_idx[13:0]][15:8]};
-                        2'd2: rdata = {{24{mem[word_idx[13:0]][23]}}, mem[word_idx[13:0]][23:16]};
-                        2'd3: rdata = {{24{mem[word_idx[13:0]][31]}}, mem[word_idx[13:0]][31:24]};
-                    endcase
-                end
-                3'b001: begin // LH  signed half
-                    rdata = byte_off[1] ? {{16{mem[word_idx[13:0]][31]}}, mem[word_idx[13:0]][31:16]}
-                                        : {{16{mem[word_idx[13:0]][15]}}, mem[word_idx[13:0]][15:0]};
-                end
-                3'b010: rdata = mem[word_idx[13:0]];    // LW
-                3'b100: begin // LBU unsigned byte
-                    case (byte_off)
-                        2'd0: rdata = {24'd0, mem[word_idx[13:0]][7:0]};
-                        2'd1: rdata = {24'd0, mem[word_idx[13:0]][15:8]};
-                        2'd2: rdata = {24'd0, mem[word_idx[13:0]][23:16]};
-                        2'd3: rdata = {24'd0, mem[word_idx[13:0]][31:24]};
-                    endcase
-                end
-                3'b101: begin // LHU unsigned half
-                    rdata = byte_off[1] ? {16'd0, mem[word_idx[13:0]][31:16]}
-                                        : {16'd0, mem[word_idx[13:0]][15:0]};
-                end
-                default: rdata = mem[word_idx[13:0]];
+                3'b000: rdata = {{24{shifted[7]}}, shifted[7:0]};
+                3'b001: rdata = {{16{shifted[15]}}, shifted[15:0]};
+                3'b010: rdata = read_word;
+                3'b100: rdata = {24'd0, shifted[7:0]};
+                3'b101: rdata = {16'd0, shifted[15:0]};
+                default: rdata = 32'd0;
             endcase
         end
     end
-
-    // Write (synchronous) 
     always @(posedge clk) begin
-        if (mem_write) begin
+        if (mem_write && access_ok) begin
             case (funct3)
-                3'b000: begin // SB
-                    case (byte_off)
-                        2'd0: mem[word_idx[13:0]][7:0] <= wdata[7:0];
-                        2'd1: mem[word_idx[13:0]][15:8] <= wdata[7:0];
-                        2'd2: mem[word_idx[13:0]][23:16] <= wdata[7:0];
-                        2'd3: mem[word_idx[13:0]][31:24] <= wdata[7:0];
-                    endcase
-                end
-                3'b001: begin // SH
-                    if (byte_off[1]) mem[word_idx[13:0]][31:16] <= wdata[15:0];
-                    else             mem[word_idx[13:0]][15:0]  <= wdata[15:0];
-                end
-                3'b010: mem[word_idx[13:0]] <= wdata;   // SW
+                3'b000: mem[word_idx][8*addr[1:0] +: 8] <= wdata[7:0];
+                3'b001: mem[word_idx][16*addr[1] +: 16] <= wdata[15:0];
+                3'b010: mem[word_idx] <= wdata;
                 default: ;
             endcase
         end
     end
-
 endmodule
 `default_nettype wire

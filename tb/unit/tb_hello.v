@@ -15,7 +15,9 @@ module tb_hello;
     $dumpfile("build/hello.vcd");
     $dumpvars(0, tb_hello);
     #22 rst = 0;                        // release reset
-    #200 $display("done: count = %0d", count);
+    #200;
+    if (count !== 4) $fatal(1, "Hello counter expected 4, got %0d", count);
+    $display("PASS: tb_hello (1 check)");
     $finish;
   end
 endmodule

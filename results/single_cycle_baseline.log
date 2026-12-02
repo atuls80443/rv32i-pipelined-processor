@@ -1,0 +1,36 @@
+Baseline reproduction captured before RTL changes, 2026-12-03
+FILE: build/tools.txt
+Python 3.13.9 (C:\anaconda3\python.exe)
+iverilog: Icarus Verilog version 12.0 (devel) (s20150603-1539-g2693dd32b)
+vvp: Icarus Verilog runtime version 12.0 (devel) (s20150603-1539-g2693dd32b)
+riscv-none-elf-gcc: riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 15.2.0
+riscv-none-elf-objcopy: GNU objcopy (xPack GNU RISC-V Embedded GCC x86_64) 2.45
+riscv-none-elf-nm: GNU nm (xPack GNU RISC-V Embedded GCC x86_64) 2.45
+FILE: build/baseline/alu.log
+ALU PASS (25 checks)
+tb/unit/tb_alu.v:71: $finish called at 25000 (1ps)
+FILE: build/baseline/regfile.log
+VCD info: dumpfile build/regfile.vcd opened for output.
+PASS: tb_regfile — 9/9 tests OK
+tb/unit/tb_regfile.v:95: $finish called at 157000 (1ps)
+FILE: build/baseline/imm_gen.log
+VCD info: dumpfile build/imm_gen.vcd opened for output.
+PASS: tb_imm_gen — 9/9 tests OK
+tb/unit/tb_imm_gen.v:93: $finish called at 9000 (1ps)
+FILE: build/baseline/decoder.log
+VCD info: dumpfile build/decoder.vcd opened for output.
+PASS: tb_decoder — 33/33 tests OK
+tb/unit/tb_decoder.v:181: $finish called at 11000 (1ps)
+FILE: build/baseline/core.log
+WARNING: C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\rtl\single_cycle\rv_imem.v:19: $readmemh(build/smoke_word.hex): Not enough words in the file for the requested range [0:16383].
+VCD info: dumpfile build/core_sc.vcd opened for output.
+PASS: tb_core_sc — 6/6 tests OK
+tb/unit/tb_core_sc.v:82: $finish called at 225000 (1ps)
+FILE: build/baseline/regression.log
+=== [1/3] Compiling Assembly ===
+=== [2/3] Generating Hex ===
+Wrote C:\Users\Piyush Kumar Raj\Downloads\Major Project\rv32i-pipelined-processor\build\isa_test.hex (82 words)
+=== [3/3] Running Regression ===
+tb\integration\tb_core_regression.v:92: syntax error
+I give up.
+build\tb_core_regression.vvp: Unable to open input file.

@@ -4,14 +4,20 @@
 module rv_core_sc #(
     parameter IMEM_WORDS = 16384,
     parameter DMEM_WORDS = 16384,
-    parameter IMEM_INIT  = ""
+    parameter IMEM_INIT  = "",
+    parameter [31:0] IMEM_BASE_ADDR = `IMEM_BASE,
+    parameter [31:0] DMEM_BASE_ADDR = `DMEM_BASE
 ) (
     input wire clk,
     input wire rst,
     output wire [31:0] pc_dbg,
     output wire [31:0] instr_dbg,
     output wire ecall_dbg,
-    output wire illegal_dbg
+    output wire illegal_dbg,
+    output wire ebreak_dbg,
+    output wire fault_dbg,
+    output wire halted_dbg,
+    output wire [2:0] halt_cause_dbg
 );
 
     // PC
@@ -24,8 +30,9 @@ module rv_core_sc #(
     // IMEM
     wire [31:0] instr;
     assign instr_dbg = instr;
-    rv_imem #(.MEM_WORDS(IMEM_WORDS), .INIT_FILE(IMEM_INIT)) u_imem (
-        .addr(pc), .instr(instr)
+    wire imem_fault;
+    rv_imem #(.MEM_WORDS(IMEM_WORDS), .INIT_FILE(IMEM_INIT), .BASE_ADDR(IMEM_BASE_ADDR)) u_imem (
+        .addr(pc), .instr(instr), .fault(imem_fault)
     );
 
     // Decoder
@@ -48,23 +55,50 @@ module rv_core_sc #(
     wire branch, jal, jalr, custom_en, legal;
 
     rv_control u_ctl (
-        .opcode(opcode), .funct3(funct3), .funct7(funct7),
+        .opcode(opcode), .illegal(illegal),
         .reg_write(reg_write), .mem_read(mem_read), .mem_write(mem_write),
         .wb_sel(wb_sel), .alu_src_a(alu_src_a), .alu_src_b(alu_src_b),
         .imm_sel(imm_sel), .branch(branch), .jal(jal), .jalr(jalr),
         .custom_en(custom_en), .legal(legal)
     );
 
-    // ECALL/EBREAK: opcode==OP_SYSTEM
-    assign ecall_dbg   = (opcode == `OP_SYSTEM);
-    assign illegal_dbg = ~legal | illegal;
+    // Bare-metal stop policy; no privileged trap/CSR implementation.
+    reg halted;
+    reg [2:0] halt_cause;
+    wire is_ecall = (instr == 32'h00000073);
+    wire is_ebreak = (instr == 32'h00100073);
+    wire active = !rst && !halted && !imem_fault && legal;
+    wire dmem_fault, target_fault;
+    wire [2:0] cause_now = imem_fault ? 3'd2 :
+                          !legal ? 3'd1 :
+                          dmem_fault ? 3'd3 :
+                          target_fault ? 3'd4 :
+                          is_ecall ? 3'd5 :
+                          is_ebreak ? 3'd6 : 3'd0;
+    wire stop_now = (cause_now != 0);
+    wire commit = active && !stop_now;
+    always @(posedge clk) begin
+        if (rst) begin
+            halted <= 1'b0;
+            halt_cause <= 3'd0;
+        end else if (!halted && stop_now) begin
+            halted <= 1'b1;
+            halt_cause <= cause_now;
+        end
+    end
+    assign halt_cause_dbg = rst ? 3'd0 : (halted ? halt_cause : cause_now);
+    assign halted_dbg = !rst && (halted || stop_now);
+    assign illegal_dbg = (halt_cause_dbg == 1);
+    assign fault_dbg = (halt_cause_dbg >= 1 && halt_cause_dbg <= 4);
+    assign ecall_dbg = (halt_cause_dbg == 5);
+    assign ebreak_dbg = (halt_cause_dbg == 6);
 
     // Register File 
     wire [31:0] rd1, rd2, wb_data;
     rv_regfile u_rf (
         .clk(clk), .rst(rst),
         .rs1(rs1), .rs2(rs2), .rd1(rd1), .rd2(rd2),
-        .reg_write(reg_write), .rd(rd), .wd(wb_data)
+        .reg_write(reg_write && commit), .rd(rd), .wd(wb_data)
     );
 
     // Immediate Generator
@@ -93,9 +127,12 @@ module rv_core_sc #(
 
     // DMEM 
     wire [31:0] mem_rdata;
-    rv_dmem #(.MEM_WORDS(DMEM_WORDS)) u_dmem (
+    rv_dmem #(.MEM_WORDS(DMEM_WORDS), .BASE_ADDR(DMEM_BASE_ADDR)) u_dmem (
         .clk(clk), .addr(alu_result), .wdata(rd2), .funct3(funct3),
-        .mem_read(mem_read), .mem_write(mem_write), .rdata(mem_rdata)
+        // Request qualification must not depend on dmem_fault (no feedback loop).
+        // rv_dmem itself suppresses invalid writes; commit suppresses failed loads.
+        .mem_read(mem_read && active), .mem_write(mem_write && active),
+        .rdata(mem_rdata), .fault(dmem_fault)
     );
 
     // Write-back mux 
@@ -111,7 +148,7 @@ module rv_core_sc #(
     assign wb_data = wb_mux;
 
     // Next-PC logic 
-    // Branch compare derived from alu_result of SUB (rs1-rs2)
+    // Explicit signed/unsigned comparisons (independent of ALU subtraction).
     reg branch_taken;
     always @(*) begin
         branch_taken = 1'b0;
@@ -133,10 +170,11 @@ module rv_core_sc #(
     wire [31:0] jal_tgt    = pc + imm; // J-type imm
     wire [31:0] jalr_tgt   = (rd1 + imm) & ~32'd1;  // I-type imm, LSB cleared
 
-    assign next_pc = (branch & branch_taken) ? branch_tgt :
-                     jal                      ? jal_tgt    :
-                     jalr                     ? jalr_tgt   :
-                                                pc_plus4;
+    wire redirect = (branch && branch_taken) || jal || jalr;
+    wire [31:0] redirect_tgt = jalr ? jalr_tgt : (jal ? jal_tgt : branch_tgt);
+    assign target_fault = active && redirect && (redirect_tgt[1:0] != 0);
+    assign next_pc = (rst || halted || stop_now) ? pc :
+                     (commit && redirect) ? redirect_tgt : pc_plus4;
 
 endmodule
 `default_nettype wire

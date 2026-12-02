@@ -13,8 +13,8 @@ module tb_core_sc;
     integer cycles = 0;
 
     rv_core_sc #(
-        .IMEM_WORDS(16384),
-        .DMEM_WORDS(16384),
+        .IMEM_WORDS(256),
+        .DMEM_WORDS(67),
         .IMEM_INIT("build/smoke_word.hex")
     ) dut (
         .clk(clk), .rst(rst),
@@ -29,7 +29,7 @@ module tb_core_sc;
         cycles <= cycles + 1;
         if (cycles > 200) begin
             $display("TIMEOUT: >200 cycles, still running");
-            $finish;
+            $fatal(1, "Smoke timeout");
         end
     end
 
@@ -53,10 +53,11 @@ module tb_core_sc;
 
         // Reset for a few cycles
         repeat (3) @(posedge clk);
-        rst = 0;
+        @(negedge clk); rst = 0;
 
         // Run enough cycles for the smoke program to complete
         repeat (20) @(posedge clk);
+        #1;
 
         // checks 
         // Initial instructions
@@ -69,15 +70,18 @@ module tb_core_sc;
 
         // Sanity: PC should be stuck on the jal self-loop instruction
         tests = tests + 1;
-        if (pc_dbg !== 32'h8000001C) begin
+        if (pc_dbg !== 32'h80000020) begin
             errors = errors + 1;
-            $display("FAIL [pc in jal loop]: pc=0x%08h, expected 0x8000001C", pc_dbg);
+            $display("FAIL [pc in jal loop]: pc=0x%08h, expected 0x80000020", pc_dbg);
         end
+        tests = tests + 1;
+        if (dut.u_dmem.mem[0] !== 12 || dut.fault_dbg !== 0 || dut.halted_dbg !== 0)
+            $fatal(1, "Smoke memory or fault status");
 
         if (errors == 0) begin
-            $display("PASS: tb_core_sc — %0d/%0d tests OK", tests, tests);
+            $display("PASS: tb_core_sc - %0d/%0d tests OK", tests, tests);
         end else begin
-            $display("FAIL: tb_core_sc — %0d/%0d tests failed", errors, tests);
+            $fatal(1, "FAIL: tb_core_sc - %0d/%0d tests failed", errors, tests);
         end
         $finish;
     end

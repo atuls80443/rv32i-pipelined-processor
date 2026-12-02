@@ -46,3 +46,5 @@
 
 // memory map 
 `define RESET_PC   32'h8000_0000
+`define IMEM_BASE  32'h8000_0000
+`define DMEM_BASE  32'h8001_0000

@@ -27,7 +27,7 @@ module tb_decoder;
     );
 
     rv_control u_ctl (
-        .opcode(opcode), .funct3(funct3), .funct7(funct7),
+        .opcode(opcode), .illegal(illegal),
         .reg_write(reg_write), .mem_read(mem_read), .mem_write(mem_write),
         .wb_sel(wb_sel), .alu_src_a(alu_src_a), .alu_src_b(alu_src_b),
         .imm_sel(imm_sel), .branch(branch), .jal(jal), .jalr(jalr),
@@ -174,9 +174,9 @@ module tb_decoder;
 
         // Summary
         if (errors == 0) begin
-            $display("PASS: tb_decoder — %0d/%0d tests OK", tests, tests);
+            $display("PASS: tb_decoder - %0d/%0d tests OK", tests, tests);
         end else begin
-            $display("FAIL: tb_decoder — %0d/%0d tests failed", errors, tests);
+            $fatal(1, "FAIL: tb_decoder - %0d/%0d tests failed", errors, tests);
         end
         $finish;
     end

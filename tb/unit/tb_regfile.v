@@ -88,9 +88,9 @@ module tb_regfile;
 
         // Summary
         if (errors == 0) begin
-            $display("PASS: tb_regfile — %0d/%0d tests OK", tests, tests);
+            $display("PASS: tb_regfile - %0d/%0d tests OK", tests, tests);
         end else begin
-            $display("FAIL: tb_regfile — %0d/%0d tests failed", errors, tests);
+            $fatal(1, "FAIL: tb_regfile - %0d/%0d tests failed", errors, tests);
         end
         $finish;
     end

@@ -3,8 +3,7 @@
 
 module rv_control (
     input  wire [6:0] opcode,
-    input  wire [2:0] funct3,
-    input  wire [6:0] funct7,
+    input  wire illegal, // Legality has one owner: rv_decoder.
     // Control outputs
     output reg reg_write,
     output reg mem_read,
@@ -33,8 +32,9 @@ module rv_control (
         jal       = 1'b0;
         jalr      = 1'b0;
         custom_en = 1'b0;
-        legal     = 1'b1;
+        legal     = !illegal;
 
+        if (!illegal) begin
         case (opcode)
             `OP_LUI: begin
                 reg_write = 1'b1;
@@ -100,14 +100,13 @@ module rv_control (
 
             end
             `OP_CUSTOM0: begin
-                custom_en = 1'b1;      // reserved for later; effectively NOP for now
-                reg_write = 1'b1;
-                wb_sel    = `WB_ALU;
+                legal = 1'b0;          // Accelerator not implemented.
             end
             default: begin
                 legal = 1'b0;
             end
         endcase
+        end
     end
 
 endmodule

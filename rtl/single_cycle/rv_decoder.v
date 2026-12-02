@@ -29,10 +29,26 @@ module rv_decoder (
             `OP_LUI:    alu_ctrl = `ALU_PASSB;
             `OP_AUIPC:  alu_ctrl = `ALU_ADD;
             `OP_JAL:    alu_ctrl = `ALU_ADD;
-            `OP_JALR:   alu_ctrl = `ALU_ADD;
-            `OP_BRANCH: alu_ctrl = `ALU_SUB;
-            `OP_LOAD:   alu_ctrl = `ALU_ADD;
-            `OP_STORE:  alu_ctrl = `ALU_ADD;
+            `OP_JALR: illegal = (funct3 != 3'b000);
+            `OP_BRANCH: begin
+                alu_ctrl = `ALU_SUB;
+                case (funct3)
+                    0, 1, 4, 5, 6, 7: ;
+                    default: illegal = 1'b1;
+                endcase
+            end
+            `OP_LOAD: begin
+                case (funct3)
+                    0, 1, 2, 4, 5: ;
+                    default: illegal = 1'b1;
+                endcase
+            end
+            `OP_STORE: begin
+                case (funct3)
+                    0, 1, 2: ;
+                    default: illegal = 1'b1;
+                endcase
+            end
             `OP_IMM: begin
                 case (funct3)
                     3'b000: alu_ctrl = `ALU_ADD;   
@@ -41,12 +57,20 @@ module rv_decoder (
                     3'b100: alu_ctrl = `ALU_XOR;   
                     3'b110: alu_ctrl = `ALU_OR;    
                     3'b111: alu_ctrl = `ALU_AND;   
-                    3'b001: alu_ctrl = `ALU_SLL;   
-                    3'b101: alu_ctrl = instr[30] ? `ALU_SRA : `ALU_SRL;
+                    3'b001: begin
+                        alu_ctrl = `ALU_SLL;
+                        illegal = (funct7 != 7'h00);
+                    end
+                    3'b101: begin
+                        alu_ctrl = instr[30] ? `ALU_SRA : `ALU_SRL;
+                        illegal = (funct7 != 7'h00 && funct7 != 7'h20);
+                    end
                     default: begin alu_ctrl = `ALU_ADD; illegal = 1'b1; end
                 endcase
             end
             `OP_REG: begin
+                illegal = !((funct7 == 7'h00) ||
+                            ((funct7 == 7'h20) && (funct3 == 0 || funct3 == 5)));
                 case (funct3)
                     3'b000: alu_ctrl = funct7[5] ? `ALU_SUB : `ALU_ADD;
                     3'b001: alu_ctrl = `ALU_SLL;
@@ -59,9 +83,11 @@ module rv_decoder (
                     default: begin alu_ctrl = `ALU_ADD; illegal = 1'b1; end
                 endcase
             end
-            `OP_FENCE:  alu_ctrl = `ALU_ADD;   // treated as NOP
-            `OP_SYSTEM: alu_ctrl = `ALU_ADD;   // ECALL/EBREAK: stop simulation in TB
-            `OP_CUSTOM0: alu_ctrl = `ALU_ADD;  // placeholder for accelerator later
+            // Base FENCE: no outstanding transactions; ignore reserved fm/rs1/rd
+            // fields as required for forward compatibility. FENCE.I is unsupported.
+            `OP_FENCE: illegal = (funct3 != 0);
+            `OP_SYSTEM: illegal = (instr != 32'h00000073 && instr != 32'h00100073);
+            `OP_CUSTOM0: illegal = 1'b1;
             default: begin
                 alu_ctrl = `ALU_ADD;
                 illegal  = 1'b1;
